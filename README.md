@@ -195,7 +195,11 @@ steps:
     uses: ./
     with:
       credentials: ${{ secrets.ENDPOINT_CREDENTIALS }}
-      message: Hello from ${{ github.repository }}
+      title: Scheduled maintenance
+      description: Deploy the update
+      type: Normal
+      start_date: '2026-12-03 16:00:00'
+      end_date: '2026-12-03 17:00:00'
 ```
 
 For example workflow runs, check out the
@@ -223,26 +227,57 @@ steps:
     uses: actions/javascript-action@v1 # Commit with the `v1` tag
     with:
       credentials: ${{ secrets.ENDPOINT_CREDENTIALS }}
-      url: https://example.com/api/endpoint
-      message: Hello from ${{ github.repository }}
+      url: https://serviceportaltest.unibe.ch
+      title: Scheduled maintenance
+      description: Deploy the update
+      type: Normal
 ```
 
 ### Inputs
 
-| Input         | Required | Default                            | Description                                                              |
-| ------------- | -------- | ---------------------------------- | ------------------------------------------------------------------------ |
-| `credentials` | yes      |                                    | HTTP Basic auth credentials as `user:password`. Always pass via a secret |
-| `url`         | no       | `https://example.com/api/endpoint` | Endpoint the POST request is sent to                                     |
-| `message`     | no       | `''`                               | Value placed into the `message` field of the JSON body                   |
+| Input                         | Required         | Default                              | Description                                             |
+| ----------------------------- | ---------------- | ------------------------------------ | ------------------------------------------------------- |
+| `credentials`                 | yes              |                                      | HTTP Basic credentials as `user:password`; use a secret |
+| `url`                         | no               | `https://serviceportaltest.unibe.ch` | ServiceNow instance base URL                            |
+| `title`                       | yes              |                                      | Change short description                                |
+| `description`                 | yes              |                                      | Change description; may contain HTML                    |
+| `standard_change_template_id` | no               |                                      | Template ID for the standard change endpoint            |
+| `type`                        | without template |                                      | Change type; passed through without validation          |
+| `configuration_item`          | no               |                                      | Exact `cmdb_ci` name; resolved to `sys_id`              |
+| `competence_center`           | no               |                                      | Competence center `sys_id`; sent as-is                  |
+| `impact`                      | no               | `3`                                  | Change impact                                           |
+| `urgency`                     | no               | `3`                                  | Change urgency                                          |
+| `justification`               | no               |                                      | Change justification                                    |
+| `implementation_plan`         | no               |                                      | Implementation plan                                     |
+| `risk_impact_analysis`        | no               |                                      | Risk and impact analysis                                |
+| `backout_plan`                | no               |                                      | Backout plan                                            |
+| `test_plan`                   | no               |                                      | Test plan                                               |
+| `start_date`                  | no               |                                      | Planned start date in `Y-m-d H:i:s` format              |
+| `end_date`                    | no               |                                      | Planned end date in `Y-m-d H:i:s` format                |
 
-The request is sent with `Authorization: Basic <base64(credentials)>` and the
-following JSON body:
+Without a template, the action POSTs to `/api/sn_chg_rest/v1/change` and
+requires `type`. With `standard_change_template_id`, it POSTs to
+`/api/sn_chg_rest/v1/change/standard/{standard_change_template_id}` and sends
+`type: "Standard"` regardless of the `type` input. The template ID is encoded in
+the URL, not sent in the body.
+
+When `configuration_item` is provided, an authenticated GET to
+`/api/now/table/cmdb_ci` looks up its exact `name`. The POST body receives the
+matching `sys_id` as `cmdb_ci`; ServiceNow derives the assignment group from it.
+A missing, ambiguous or invalid lookup fails the step before POST; an absent
+input skips the lookup and omits the field. `competence_center` is not looked
+up; its `sys_id` is sent as `u_competence_center`. Other unprovided optional
+fields are omitted, except `impact` and `urgency`, which default to `3`. The
+body maps `title` to `short_description` and `description` to
+`u_description_html`; other provided fields use their input names:
 
 ```json
 {
-  "message": "<message input>",
-  "repository": "<GITHUB_REPOSITORY>",
-  "sha": "<GITHUB_SHA>"
+  "u_description_html": "Deploy the update",
+  "short_description": "Scheduled maintenance",
+  "type": "Normal",
+  "impact": "3",
+  "urgency": "3"
 }
 ```
 
@@ -252,7 +287,7 @@ To see the target endpoint and JSON request body in the workflow logs, enable
 [step debug logging](https://docs.github.com/en/actions/how-tos/monitor-workflows/enable-debug-logging)
 by setting `ACTIONS_STEP_DEBUG` to `true` as a repository variable or secret.
 The authentication header is not included in these debug messages. Avoid putting
-sensitive data in `message` when enabling debug logging.
+sensitive data in change-request fields when enabling debug logging.
 
 ## Dependency License Management
 

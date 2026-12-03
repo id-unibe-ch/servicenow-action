@@ -13,13 +13,61 @@ inputs:
       Reference a secret, e.g. `${{ secrets.ENDPOINT_CREDENTIALS }}`.
     required: true
   url:
-    description: The URL the POST request is sent to
+    description: Base URL of the ServiceNow instance.
     required: false
-    default: https://example.com/api/endpoint
-  message:
-    description: Value placed into the `message` field of the JSON request body
+    default: https://serviceportaltest.unibe.ch
+  title:
+    description: Title of the change request
+    required: true
+  description:
+    description: Description of the change request. May contain html
+    required: true
+  standard_change_template_id:
+    description:
+      Standard change template ID; selects the standard change endpoint and
+      type.
     required: false
-    default: ''
+  type:
+    description:
+      Change request type; required when standard_change_template_id is not set.
+    required: false
+  configuration_item:
+    description:
+      Exact name of the configuration item (cmdb_ci); resolved to its sys_id.
+      The assignment group is derived from it by ServiceNow.
+    required: false
+  competence_center:
+    description: sys_id of the competence center (sent as u_competence_center).
+    required: false
+  impact:
+    description: The impact of the change request.
+    required: false
+    default: 3
+  urgency:
+    description: The urgency of the change request.
+    required: false
+    default: 3
+  justification:
+    description: The justification of the change request.
+    required: false
+  implementation_plan:
+    description: The implementation plan of the change request.
+    required: false
+  risk_impact_analysis:
+    description: The risk and impact analysis of the change request.
+    required: false
+  backout_plan:
+    description: The backout plan of the change request.
+    required: false
+  test_plan:
+    description: The test plan of the change request.
+    required: false
+  start_date:
+    description: Planned start date in `Y-m-d H:i:s` format.
+    required: false
+  end_date:
+    description: Planned end date in `Y-m-d H:i:s` format.
+    required: false
 
 runs:
   using: node24

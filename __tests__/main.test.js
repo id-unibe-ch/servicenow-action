@@ -1,6 +1,3 @@
-/**
- * Unit tests for the action's main functionality, src/main.js
- */
 import { jest } from '@jest/globals'
 import * as core from '../__fixtures__/core.js'
 
@@ -10,85 +7,227 @@ const { run } = await import('../src/main.js')
 
 const inputs = {
   credentials: 'user:pass',
-  url: 'https://example.com/api/endpoint',
-  message: 'hello'
+  url: 'https://example.com/',
+  title: 'Update service',
+  description: '<p>Details</p>',
+  type: 'Normal'
 }
+const authorization = `Basic ${Buffer.from('user:pass').toString('base64')}`
+const ciId = 'e91929418b69435099df4da5d8c059ca'
+const competenceCenterId = '910aa67fdbc4185078ed3e48229619c2'
 
 describe('main.js', () => {
   const originalFetch = global.fetch
-  const originalEnv = { ...process.env }
 
   beforeEach(() => {
-    core.getInput.mockImplementation((name) => inputs[name] ?? '')
+    core.getInput.mockImplementation((name, options) => {
+      const value = inputs[name] ?? ''
+      if (options?.required && !value)
+        throw new Error(`Input required and not supplied: ${name}`)
+      return value
+    })
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
-      status: 200,
-      statusText: 'OK'
+      status: 201,
+      statusText: 'Created',
+      json: jest.fn().mockResolvedValue({ result: {} })
     })
-    process.env.GITHUB_REPOSITORY = 'my-org/my-repo'
-    process.env.GITHUB_SHA = 'abc123'
   })
 
   afterEach(() => {
     jest.resetAllMocks()
     global.fetch = originalFetch
-    process.env = { ...originalEnv }
   })
 
-  it('Sends an authenticated POST request with the JSON body', async () => {
+  it('POSTs the required change fields and defaults without looking up an absent configuration item', async () => {
     await run()
 
     expect(global.fetch).toHaveBeenCalledTimes(1)
     const [url, options] = global.fetch.mock.calls[0]
-    expect(url).toBe(inputs.url)
+    expect(url).toBe('https://example.com/api/sn_chg_rest/v1/change')
     expect(options.method).toBe('POST')
     expect(options.headers).toEqual({
       'Content-Type': 'application/json',
-      Authorization: `Basic ${Buffer.from('user:pass').toString('base64')}`
+      Authorization: authorization
     })
     expect(JSON.parse(options.body)).toEqual({
-      message: 'hello',
-      repository: 'my-org/my-repo',
-      sha: 'abc123'
+      u_description_html: '<p>Details</p>',
+      short_description: 'Update service',
+      type: 'Normal',
+      impact: '3',
+      urgency: '3'
     })
     expect(core.setFailed).not.toHaveBeenCalled()
   })
 
-  it('Masks the credentials and the encoded header', async () => {
+  it('looks up an exact configuration item name before POSTing its sys_id and the other inputs', async () => {
+    core.getInput.mockImplementation(
+      (name) =>
+        ({
+          ...inputs,
+          configuration_item: 'GitHub Enterprise [P]',
+          competence_center: competenceCenterId,
+          impact: '1',
+          urgency: '2',
+          justification: 'needed',
+          implementation_plan: 'deploy',
+          risk_impact_analysis: 'low',
+          backout_plan: 'revert',
+          test_plan: 'smoke'
+        })[name] ?? ''
+    )
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: jest.fn().mockResolvedValue({
+        result: [
+          {
+            name: 'GitHub Enterprise [P]',
+            sys_id: ciId
+          }
+        ]
+      })
+    })
+
     await run()
 
-    expect(core.setSecret).toHaveBeenCalledWith('user:pass')
-    expect(core.setSecret).toHaveBeenCalledWith(
-      `Basic ${Buffer.from('user:pass').toString('base64')}`
+    expect(global.fetch).toHaveBeenCalledTimes(2)
+    const [lookupUrl, lookupOptions] = global.fetch.mock.calls[0]
+    expect(lookupUrl).toBeInstanceOf(URL)
+    expect(lookupUrl.pathname).toBe('/api/now/table/cmdb_ci')
+    expect(lookupUrl.searchParams.get('sysparm_query')).toBe(
+      'name=GitHub Enterprise [P]'
     )
-  })
-
-  it('Logs the endpoint and JSON request body for step debugging', async () => {
-    await run()
-
-    expect(core.debug).toHaveBeenCalledWith(
-      `Sending POST request to ${inputs.url}`
-    )
-    expect(core.debug).toHaveBeenCalledWith(
-      'Request body: {"message":"hello","repository":"my-org/my-repo","sha":"abc123"}'
-    )
-    expect(core.debug.mock.calls.flat().join(' ')).not.toContain('user:pass')
-  })
-
-  it('Uses empty strings when GitHub context variables are missing', async () => {
-    delete process.env.GITHUB_REPOSITORY
-    delete process.env.GITHUB_SHA
-
-    await run()
-
-    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({
-      message: 'hello',
-      repository: '',
-      sha: ''
+    expect(lookupUrl.searchParams.get('sysparm_fields')).toBe('name,sys_id')
+    expect(lookupOptions.headers.Authorization).toBe(authorization)
+    expect(JSON.parse(global.fetch.mock.calls[1][1].body)).toEqual({
+      u_description_html: '<p>Details</p>',
+      short_description: 'Update service',
+      type: 'Normal',
+      cmdb_ci: ciId,
+      u_competence_center: competenceCenterId,
+      impact: '1',
+      urgency: '2',
+      justification: 'needed',
+      implementation_plan: 'deploy',
+      risk_impact_analysis: 'low',
+      backout_plan: 'revert',
+      test_plan: 'smoke'
     })
   })
 
-  it('Fails when the response is not successful', async () => {
+  it('passes planned start and end dates through under the ServiceNow field names', async () => {
+    core.getInput.mockImplementation(
+      (name) =>
+        ({
+          ...inputs,
+          start_date: '2026-12-03 16:00:00',
+          end_date: '2026-12-03 17:00:00'
+        })[name] ?? ''
+    )
+
+    await run()
+
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+      start_date: '2026-12-03 16:00:00',
+      end_date: '2026-12-03 17:00:00'
+    })
+  })
+
+  it('routes templated changes to an encoded path and forces Standard type', async () => {
+    core.getInput.mockImplementation(
+      (name) =>
+        ({
+          ...inputs,
+          type: 'Normal',
+          standard_change_template_id: 'template/one'
+        })[name] ?? ''
+    )
+
+    await run()
+
+    expect(global.fetch.mock.calls[0][0]).toBe(
+      'https://example.com/api/sn_chg_rest/v1/change/standard/template%2Fone'
+    )
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+      type: 'Standard'
+    })
+    expect(global.fetch.mock.calls[0][1].body).not.toContain(
+      'standard_change_template_id'
+    )
+    expect(core.getInput).not.toHaveBeenCalledWith('type', expect.anything())
+  })
+
+  it('accepts a template without a type input', async () => {
+    core.getInput.mockImplementation(
+      (name) =>
+        ({
+          ...inputs,
+          type: '',
+          standard_change_template_id: 'template-id'
+        })[name] ?? ''
+    )
+
+    await run()
+
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).type).toBe('Standard')
+  })
+
+  it('requires type only without a template', async () => {
+    core.getInput.mockImplementation((name, options) => {
+      const value = name === 'type' ? '' : (inputs[name] ?? '')
+      if (options?.required && !value)
+        throw new Error(`Input required and not supplied: ${name}`)
+      return value
+    })
+
+    await run()
+
+    expect(core.setFailed).toHaveBeenCalledWith(
+      'Input required and not supplied: type'
+    )
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ result: [] }, 'Expected one configuration item named "My CI", found 0'],
+    [
+      { result: [{ name: 'Other', sys_id: ciId }] },
+      'Expected one configuration item named "My CI", found 0'
+    ],
+    [
+      {
+        result: [
+          { name: 'My CI', sys_id: ciId },
+          { name: 'My CI', sys_id: ciId }
+        ]
+      },
+      'Expected one configuration item named "My CI", found 2'
+    ],
+    [{ unexpected: [] }, 'Invalid configuration item lookup response'],
+    [
+      { result: [{ name: 'My CI', sys_id: 'invalid' }] },
+      'Invalid sys_id for configuration item "My CI"'
+    ]
+  ])('fails without POST for an invalid lookup result', async (data, error) => {
+    core.getInput.mockImplementation(
+      (name) => ({ ...inputs, configuration_item: 'My CI' })[name] ?? ''
+    )
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: jest.fn().mockResolvedValue(data)
+    })
+
+    await run()
+
+    expect(core.setFailed).toHaveBeenCalledWith(error)
+    expect(global.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails without POST on a lookup HTTP error', async () => {
+    core.getInput.mockImplementation(
+      (name) => ({ ...inputs, configuration_item: 'My CI' })[name] ?? ''
+    )
     global.fetch.mockResolvedValueOnce({
       ok: false,
       status: 401,
@@ -97,35 +236,35 @@ describe('main.js', () => {
 
     await run()
 
-    expect(core.setFailed).toHaveBeenCalledWith(
-      `Request to ${inputs.url} failed with status 401 Unauthorized`
+    expect(core.setFailed.mock.calls[0][0]).toContain(
+      'failed with status 401 Unauthorized'
     )
+    expect(global.fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('Fails when the request throws', async () => {
-    global.fetch.mockRejectedValueOnce(new Error('network down'))
-
-    await run()
-
-    expect(core.setFailed).toHaveBeenCalledWith('network down')
-  })
-
-  it('Fails when the credentials input is missing', async () => {
-    core.getInput.mockImplementation((name, options) => {
-      if (name === 'credentials' && options?.required)
-        throw new Error('Input required and not supplied: credentials')
-      return inputs[name]
+  it('fails when the POST response is not successful', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      statusText: 'Server Error'
     })
 
     await run()
 
     expect(core.setFailed).toHaveBeenCalledWith(
-      'Input required and not supplied: credentials'
+      'Request to https://example.com/api/sn_chg_rest/v1/change failed with status 500 Server Error'
     )
-    expect(global.fetch).not.toHaveBeenCalled()
   })
 
-  it('Fails when the credentials are malformed', async () => {
+  it('masks credentials and the encoded header', async () => {
+    await run()
+
+    expect(core.setSecret).toHaveBeenCalledWith('user:pass')
+    expect(core.setSecret).toHaveBeenCalledWith(authorization)
+    expect(core.debug.mock.calls.flat().join(' ')).not.toContain('user:pass')
+  })
+
+  it('fails before any HTTP request for invalid credentials', async () => {
     core.getInput.mockImplementation((name) =>
       name === 'credentials' ? 'no-colon' : inputs[name]
     )
