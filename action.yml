@@ -1,23 +1,25 @@
-name: The name of your action here
-description: Provide a description here
-author: Your name or organization here
+name: HTTP POST Notify
+description: Sends an authenticated HTTP POST request to a predefined endpoint
+author: Your organization here
 
-# Add your action's branding here. This will appear on the GitHub Marketplace.
 branding:
-  icon: heart
-  color: red
+  icon: send
+  color: blue
 
-# Define your inputs here.
 inputs:
-  milliseconds:
-    description: Your input description here
+  credentials:
+    description:
+      HTTP Basic authentication credentials in the format `user:password`.
+      Reference a secret, e.g. `${{ secrets.ENDPOINT_CREDENTIALS }}`.
     required: true
-    default: '1000'
-
-# Define your outputs here.
-outputs:
-  time:
-    description: Your output description here
+  url:
+    description: The URL the POST request is sent to
+    required: false
+    default: https://example.com/api/endpoint
+  message:
+    description: Value placed into the `message` field of the JSON request body
+    required: false
+    default: ''
 
 runs:
   using: node24

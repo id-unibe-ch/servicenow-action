@@ -1,5 +1,5 @@
 import * as core from '@actions/core'
-import { wait } from './wait.js'
+import { buildBasicAuth, buildBody, sendPost } from './post.js'
 
 /**
  * The main function for the action.
@@ -8,20 +8,19 @@ import { wait } from './wait.js'
  */
 export async function run() {
   try {
-    const ms = core.getInput('milliseconds')
+    const credentials = core.getInput('credentials', { required: true })
+    core.setSecret(credentials)
 
-    // Debug logs are only output if the `ACTIONS_STEP_DEBUG` secret is true
-    core.debug(`Waiting ${ms} milliseconds ...`)
+    const authorization = buildBasicAuth(credentials)
+    core.setSecret(authorization)
 
-    // Log the current timestamp, wait, then log the new timestamp
-    core.debug(new Date().toTimeString())
-    await wait(parseInt(ms, 10))
-    core.debug(new Date().toTimeString())
+    const url = core.getInput('url')
+    const body = buildBody(core.getInput('message'))
 
-    // Set outputs for other workflow steps to use
-    core.setOutput('time', new Date().toTimeString())
+    core.debug(`Sending POST request to ${url}`)
+    const response = await sendPost({ url, authorization, body })
+    core.info(`POST ${url} succeeded with status ${response.status}`)
   } catch (error) {
-    // Fail the workflow run if an error occurs
     if (error instanceof Error) core.setFailed(error.message)
   }
 }

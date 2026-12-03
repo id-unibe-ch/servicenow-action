@@ -1,6 +1,6 @@
 import * as os from 'os';
 import os__default from 'os';
-import * as crypto from 'crypto';
+import 'crypto';
 import * as fs from 'fs';
 import { promises } from 'fs';
 import 'path';
@@ -152,36 +152,6 @@ function escapeProperty(s) {
         .replace(/\n/g, '%0A')
         .replace(/:/g, '%3A')
         .replace(/,/g, '%2C');
-}
-
-// For internal use, subject to change.
-// We use any as a valid input type
-/* eslint-disable @typescript-eslint/no-explicit-any */
-function issueFileCommand(command, message) {
-    const filePath = process.env[`GITHUB_${command}`];
-    if (!filePath) {
-        throw new Error(`Unable to find environment variable for file command ${command}`);
-    }
-    if (!fs.existsSync(filePath)) {
-        throw new Error(`Missing file at path: ${filePath}`);
-    }
-    fs.appendFileSync(filePath, `${toCommandValue(message)}${os.EOL}`, {
-        encoding: 'utf8'
-    });
-}
-function prepareKeyValueMessage(key, value) {
-    const delimiter = `ghadelimiter_${crypto.randomUUID()}`;
-    const convertedValue = toCommandValue(value);
-    // These should realistically never happen, but just in case someone finds a
-    // way to exploit uuid generation let's not allow keys or values that contain
-    // the delimiter.
-    if (key.includes(delimiter)) {
-        throw new Error(`Unexpected input: name should not contain the delimiter "${delimiter}"`);
-    }
-    if (convertedValue.includes(delimiter)) {
-        throw new Error(`Unexpected input: value should not contain the delimiter "${delimiter}"`);
-    }
-    return `${key}<<${delimiter}${os.EOL}${convertedValue}${os.EOL}${delimiter}`;
 }
 
 var commonjsGlobal = typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : typeof global !== 'undefined' ? global : typeof self !== 'undefined' ? self : {};
@@ -27952,6 +27922,38 @@ var ExitCode;
     ExitCode[ExitCode["Failure"] = 1] = "Failure";
 })(ExitCode || (ExitCode = {}));
 /**
+ * Registers a secret which will get masked from logs
+ *
+ * @param secret - Value of the secret to be masked
+ * @remarks
+ * This function instructs the Actions runner to mask the specified value in any
+ * logs produced during the workflow run. Once registered, the secret value will
+ * be replaced with asterisks (***) whenever it appears in console output, logs,
+ * or error messages.
+ *
+ * This is useful for protecting sensitive information such as:
+ * - API keys
+ * - Access tokens
+ * - Authentication credentials
+ * - URL parameters containing signatures (SAS tokens)
+ *
+ * Note that masking only affects future logs; any previous appearances of the
+ * secret in logs before calling this function will remain unmasked.
+ *
+ * @example
+ * ```typescript
+ * // Register an API token as a secret
+ * const apiToken = "abc123xyz456";
+ * setSecret(apiToken);
+ *
+ * // Now any logs containing this value will show *** instead
+ * console.log(`Using token: ${apiToken}`); // Outputs: "Using token: ***"
+ * ```
+ */
+function setSecret(secret) {
+    issueCommand('add-mask', {}, secret);
+}
+/**
  * Gets the value of an input.
  * Unless trimWhitespace is set to false in InputOptions, the value is also trimmed.
  * Returns an empty string if the value is not defined.
@@ -27962,22 +27964,13 @@ var ExitCode;
  */
 function getInput(name, options) {
     const val = process.env[`INPUT_${name.replace(/ /g, '_').toUpperCase()}`] || '';
-    return val.trim();
-}
-/**
- * Sets the value of an output.
- *
- * @param     name     name of the output to set
- * @param     value    value to store. Non-string values will be converted to a string via JSON.stringify
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function setOutput(name, value) {
-    const filePath = process.env['GITHUB_OUTPUT'] || '';
-    if (filePath) {
-        return issueFileCommand('OUTPUT', prepareKeyValueMessage(name, value));
+    if (options && options.required && !val) {
+        throw new Error(`Input required and not supplied: ${name}`);
     }
-    process.stdout.write(os.EOL);
-    issueCommand('set-output', { name }, toCommandValue(value));
+    if (options && options.trimWhitespace === false) {
+        return val;
+    }
+    return val.trim();
 }
 //-----------------------------------------------------------------------
 // Results
@@ -28006,19 +27999,69 @@ function debug(message) {
 function error(message, properties = {}) {
     issueCommand('error', toCommandProperties(properties), message instanceof Error ? message.toString() : message);
 }
+/**
+ * Writes info to log with console.log.
+ * @param message info message
+ */
+function info(message) {
+    process.stdout.write(message + os.EOL);
+}
 
 /**
- * Waits for a number of milliseconds.
+ * Builds the predefined JSON payload sent to the endpoint.
  *
- * @param {number} milliseconds The number of milliseconds to wait.
- * @returns {Promise<string>} Resolves with 'done!' after the wait is over.
+ * TODO: Replace this placeholder shape with the structure expected by the
+ * target API.
+ *
+ * @param {string} message Value of the `message` input.
+ * @returns {Record<string, unknown>} The request payload.
  */
-async function wait(milliseconds) {
-  return new Promise((resolve) => {
-    if (isNaN(milliseconds)) throw new Error('milliseconds is not a number')
+function buildBody(message) {
+  return {
+    message,
+    repository: process.env.GITHUB_REPOSITORY ?? '',
+    sha: process.env.GITHUB_SHA ?? ''
+  }
+}
 
-    setTimeout(() => resolve('done!'), milliseconds);
-  })
+/**
+ * Builds the value of an HTTP Basic `Authorization` header.
+ *
+ * @param {string} credentials Credentials in `user:password` format.
+ * @returns {string} The header value, e.g. `Basic dXNlcjpwYXNz`.
+ */
+function buildBasicAuth(credentials) {
+  if (!credentials || !credentials.includes(':'))
+    throw new Error('credentials must be in the format "user:password"')
+
+  return `Basic ${Buffer.from(credentials, 'utf8').toString('base64')}`
+}
+
+/**
+ * Sends a JSON POST request and throws if the response is not successful.
+ *
+ * @param {object} options Request options.
+ * @param {string} options.url Target URL.
+ * @param {string} options.authorization Value of the `Authorization` header.
+ * @param {Record<string, unknown>} options.body Payload, serialized as JSON.
+ * @returns {Promise<Response>} The fetch response.
+ */
+async function sendPost({ url, authorization, body }) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: authorization
+    },
+    body: JSON.stringify(body)
+  });
+
+  if (!response.ok)
+    throw new Error(
+      `Request to ${url} failed with status ${response.status} ${response.statusText}`
+    )
+
+  return response
 }
 
 /**
@@ -28028,20 +28071,19 @@ async function wait(milliseconds) {
  */
 async function run() {
   try {
-    const ms = getInput('milliseconds');
+    const credentials = getInput('credentials', { required: true });
+    setSecret(credentials);
 
-    // Debug logs are only output if the `ACTIONS_STEP_DEBUG` secret is true
-    debug(`Waiting ${ms} milliseconds ...`);
+    const authorization = buildBasicAuth(credentials);
+    setSecret(authorization);
 
-    // Log the current timestamp, wait, then log the new timestamp
-    debug(new Date().toTimeString());
-    await wait(parseInt(ms, 10));
-    debug(new Date().toTimeString());
+    const url = getInput('url');
+    const body = buildBody(getInput('message'));
 
-    // Set outputs for other workflow steps to use
-    setOutput('time', new Date().toTimeString());
+    debug(`Sending POST request to ${url}`);
+    const response = await sendPost({ url, authorization, body });
+    info(`POST ${url} succeeded with status ${response.status}`);
   } catch (error) {
-    // Fail the workflow run if an error occurs
     if (error instanceof Error) setFailed(error.message);
   }
 }

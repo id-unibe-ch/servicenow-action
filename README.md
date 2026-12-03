@@ -194,11 +194,8 @@ steps:
     id: test-action
     uses: ./
     with:
-      milliseconds: 1000
-
-  - name: Print Output
-    id: output
-    run: echo "${{ steps.test-action.outputs.time }}"
+      credentials: ${{ secrets.ENDPOINT_CREDENTIALS }}
+      message: Hello from ${{ github.repository }}
 ```
 
 For example workflow runs, check out the
@@ -225,12 +222,31 @@ steps:
     id: test-action
     uses: actions/javascript-action@v1 # Commit with the `v1` tag
     with:
-      milliseconds: 1000
-
-  - name: Print Output
-    id: output
-    run: echo "${{ steps.test-action.outputs.time }}"
+      credentials: ${{ secrets.ENDPOINT_CREDENTIALS }}
+      url: https://example.com/api/endpoint
+      message: Hello from ${{ github.repository }}
 ```
+
+### Inputs
+
+| Input         | Required | Default                            | Description                                                              |
+| ------------- | -------- | ---------------------------------- | ------------------------------------------------------------------------ |
+| `credentials` | yes      |                                    | HTTP Basic auth credentials as `user:password`. Always pass via a secret |
+| `url`         | no       | `https://example.com/api/endpoint` | Endpoint the POST request is sent to                                     |
+| `message`     | no       | `''`                               | Value placed into the `message` field of the JSON body                   |
+
+The request is sent with `Authorization: Basic <base64(credentials)>` and the
+following JSON body:
+
+```json
+{
+  "message": "<message input>",
+  "repository": "<GITHUB_REPOSITORY>",
+  "sha": "<GITHUB_SHA>"
+}
+```
+
+The step fails if the response status is not 2xx.
 
 ## Dependency License Management
 
