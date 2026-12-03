@@ -21,6 +21,7 @@ export async function run() {
     core.debug(`Request body: ${JSON.stringify(body)}`)
     const response = await sendPost({ url, authorization, body })
     core.info(`POST ${url} succeeded with status ${response.status}`)
+    core.debug(`Response body: ${JSON.stringify(response.json())}`)
   } catch (error) {
     if (error instanceof Error) core.setFailed(error.message)
   }
