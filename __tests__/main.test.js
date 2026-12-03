@@ -63,6 +63,18 @@ describe('main.js', () => {
     )
   })
 
+  it('Logs the endpoint and JSON request body for step debugging', async () => {
+    await run()
+
+    expect(core.debug).toHaveBeenCalledWith(
+      `Sending POST request to ${inputs.url}`
+    )
+    expect(core.debug).toHaveBeenCalledWith(
+      'Request body: {"message":"hello","repository":"my-org/my-repo","sha":"abc123"}'
+    )
+    expect(core.debug.mock.calls.flat().join(' ')).not.toContain('user:pass')
+  })
+
   it('Uses empty strings when GitHub context variables are missing', async () => {
     delete process.env.GITHUB_REPOSITORY
     delete process.env.GITHUB_SHA

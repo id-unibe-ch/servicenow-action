@@ -28081,6 +28081,7 @@ async function run() {
     const body = buildBody(getInput('message'));
 
     debug(`Sending POST request to ${url}`);
+    debug(`Request body: ${JSON.stringify(body)}`);
     const response = await sendPost({ url, authorization, body });
     info(`POST ${url} succeeded with status ${response.status}`);
   } catch (error) {

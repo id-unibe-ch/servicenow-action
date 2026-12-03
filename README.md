@@ -248,6 +248,12 @@ following JSON body:
 
 The step fails if the response status is not 2xx.
 
+To see the target endpoint and JSON request body in the workflow logs, enable
+[step debug logging](https://docs.github.com/en/actions/how-tos/monitor-workflows/enable-debug-logging)
+by setting `ACTIONS_STEP_DEBUG` to `true` as a repository variable or secret.
+The authentication header is not included in these debug messages. Avoid putting
+sensitive data in `message` when enabling debug logging.
+
 ## Dependency License Management
 
 This template includes a GitHub Actions workflow,

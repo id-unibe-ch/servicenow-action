@@ -18,6 +18,7 @@ export async function run() {
     const body = buildBody(core.getInput('message'))
 
     core.debug(`Sending POST request to ${url}`)
+    core.debug(`Request body: ${JSON.stringify(body)}`)
     const response = await sendPost({ url, authorization, body })
     core.info(`POST ${url} succeeded with status ${response.status}`)
   } catch (error) {
