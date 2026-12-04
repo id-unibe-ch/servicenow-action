@@ -39,6 +39,7 @@ inputs:
   competence_center:
     description: sys_id of the competence center (sent as u_competence_center).
     required: false
+    default: 910aa67fdbc4185078ed3e48229619c2
   impact:
     description: The impact of the change request.
     required: false
