@@ -1,7 +1,7 @@
 {
   "name": "javascript-action",
   "description": "GitHub Actions JavaScript Template",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "author": "",
   "type": "module",
   "private": true,

@@ -159,6 +159,9 @@ If omitted, the current UTC time is used.
 
 Contributions are welcome. You'll have the node version specified in
 `.node_version`. For starters, it is easiest to use [devenv](https://devenv.sh).
+Run `devenv shell` to install the pre-commit hooks. They check example
+environment files, YAML, Markdown, GitHub Actions, JavaScript, and shell
+scripts. Heavier checks remain in CI.
 
 ```bash
 npm install
