@@ -1,6 +1,6 @@
-name: HTTP POST Notify
-description: Sends an authenticated HTTP POST request to a predefined endpoint
-author: Your organization here
+name: Create ServiceNow Change Request
+description: Creates a change request in a ServiceNow instance
+author: id-unibe-ch
 
 branding:
   icon: send
@@ -10,7 +10,7 @@ inputs:
   credentials:
     description:
       HTTP Basic authentication credentials in the format `user:password`.
-      Reference a secret, e.g. `${{ secrets.ENDPOINT_CREDENTIALS }}`.
+      Reference the `SERVICENOW_CREDENTIAL` organisation secret.
     required: true
   url:
     description: Base URL of the ServiceNow instance.

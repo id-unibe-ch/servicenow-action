@@ -1,18 +1,17 @@
-# Create a GitHub Action Using JavaScript
+# ServiceNow Change Request Action
 
-[![GitHub Super-Linter](https://github.com/actions/javascript-action/actions/workflows/linter.yml/badge.svg)](https://github.com/actions/javascript-action/actions/workflows/linter.yml)
-[![CI](https://github.com/actions/javascript-action/actions/workflows/ci.yml/badge.svg)](https://github.com/actions/javascript-action/actions/workflows/ci.yml)
-[![Check dist/](https://github.com/actions/javascript-action/actions/workflows/check-dist.yml/badge.svg)](https://github.com/actions/javascript-action/actions/workflows/check-dist.yml)
-[![CodeQL](https://github.com/actions/javascript-action/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/actions/javascript-action/actions/workflows/codeql-analysis.yml)
+[![GitHub Super-Linter](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/linter.yml/badge.svg)](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/linter.yml)
+[![CI](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/ci.yml/badge.svg)](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/ci.yml)
+[![Check dist/](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/check-dist.yml/badge.svg)](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/check-dist.yml)
+[![CodeQL](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/codeql-analysis.yml)
 [![Coverage](./badges/coverage.svg)](./badges/coverage.svg)
 
-Use this template to bootstrap the creation of a JavaScript action. :rocket:
+Create a ServiceNow change request from a GitHub Actions workflow. The action
+uses HTTP Basic authentication and exposes the created request's number and
+sys_id as outputs.
 
-This template includes compilation support, tests, a validation workflow,
-publishing, and versioning guidance.
-
-If you are new, there's also a simpler introduction in the
-[Hello world JavaScript action repository](https://github.com/actions/hello-world-javascript-action).
+Credentials are provided as an organisation secret named
+`SERVICENOW_CREDENTIAL`. Ensure this repository has access to that secret.
 
 ## Create Your Own Action
 
@@ -194,7 +193,7 @@ steps:
     id: test-action
     uses: ./
     with:
-      credentials: ${{ secrets.ENDPOINT_CREDENTIALS }}
+      credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
       title: Scheduled maintenance
       description: Deploy the update
       type: Normal
@@ -208,8 +207,8 @@ steps:
     run: echo "Created $CHANGE_NUMBER ($CHANGE_SYS_ID)"
 ```
 
-For example workflow runs, check out the
-[Actions tab](https://github.com/actions/javascript-action/actions)! :rocket:
+For workflow runs, see the
+[Actions tab](https://github.com/id-unibe-ch/servicenow-action/actions).
 
 ## Usage
 
@@ -230,9 +229,9 @@ steps:
 
   - name: Test Local Action
     id: test-action
-    uses: actions/javascript-action@v1 # Commit with the `v1` tag
+    uses: id-unibe-ch/servicenow-action@v1 # Commit with the `v1` tag
     with:
-      credentials: ${{ secrets.ENDPOINT_CREDENTIALS }}
+      credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
       url: https://serviceportaltest.unibe.ch
       title: Scheduled maintenance
       description: Deploy the update
@@ -302,7 +301,7 @@ sensitive data in change-request fields when enabling debug logging.
 
 ## Dependency License Management
 
-This template includes a GitHub Actions workflow,
+This repository includes a GitHub Actions workflow,
 [`licensed.yml`](./.github/workflows/licensed.yml), that uses
 [Licensed](https://github.com/licensee/licensed) to check for dependencies with
 missing or non-compliant licenses. This workflow is initially disabled. To
