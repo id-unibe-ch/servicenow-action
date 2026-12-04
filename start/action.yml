@@ -1,0 +1,23 @@
+name: Start ServiceNow Change Request
+description: Records the actual start time of a ServiceNow change request
+author: id-unibe-ch
+
+inputs:
+  credentials:
+    description: HTTP Basic credentials in `user:password` format. Use a secret.
+    required: true
+  url:
+    description: Base URL of the ServiceNow instance.
+    required: false
+    default: https://serviceportaltest.unibe.ch
+  sys_id:
+    description: sys_id of the change request to update.
+    required: true
+  timestamp:
+    description:
+      Actual start time in UTC (`YYYY-MM-DD HH:mm:ss`); defaults to now.
+    required: false
+
+runs:
+  using: node24
+  main: dist/index.js

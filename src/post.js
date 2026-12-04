@@ -96,17 +96,18 @@ export function buildBasicAuth(credentials) {
 }
 
 /**
- * Sends a JSON POST request and throws if the response is not successful.
+ * Sends a JSON request and throws if the response is not successful.
  *
  * @param {object} options Request options.
  * @param {string} options.url Target URL.
+ * @param {string} options.method HTTP method.
  * @param {string} options.authorization Value of the `Authorization` header.
  * @param {Record<string, unknown>} options.body Payload, serialized as JSON.
  * @returns {Promise<Response>} The fetch response.
  */
-export async function sendPost({ url, authorization, body }) {
+export async function sendJsonRequest({ url, method, authorization, body }) {
   const response = await fetch(url, {
-    method: 'POST',
+    method,
     headers: {
       'Content-Type': 'application/json',
       Authorization: authorization

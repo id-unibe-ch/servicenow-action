@@ -1,6 +1,6 @@
 import * as os from 'os';
 import os__default from 'os';
-import * as crypto from 'crypto';
+import 'crypto';
 import * as fs from 'fs';
 import { promises } from 'fs';
 import 'path';
@@ -152,36 +152,6 @@ function escapeProperty(s) {
         .replace(/\n/g, '%0A')
         .replace(/:/g, '%3A')
         .replace(/,/g, '%2C');
-}
-
-// For internal use, subject to change.
-// We use any as a valid input type
-/* eslint-disable @typescript-eslint/no-explicit-any */
-function issueFileCommand(command, message) {
-    const filePath = process.env[`GITHUB_${command}`];
-    if (!filePath) {
-        throw new Error(`Unable to find environment variable for file command ${command}`);
-    }
-    if (!fs.existsSync(filePath)) {
-        throw new Error(`Missing file at path: ${filePath}`);
-    }
-    fs.appendFileSync(filePath, `${toCommandValue(message)}${os.EOL}`, {
-        encoding: 'utf8'
-    });
-}
-function prepareKeyValueMessage(key, value) {
-    const delimiter = `ghadelimiter_${crypto.randomUUID()}`;
-    const convertedValue = toCommandValue(value);
-    // These should realistically never happen, but just in case someone finds a
-    // way to exploit uuid generation let's not allow keys or values that contain
-    // the delimiter.
-    if (key.includes(delimiter)) {
-        throw new Error(`Unexpected input: name should not contain the delimiter "${delimiter}"`);
-    }
-    if (convertedValue.includes(delimiter)) {
-        throw new Error(`Unexpected input: value should not contain the delimiter "${delimiter}"`);
-    }
-    return `${key}<<${delimiter}${os.EOL}${convertedValue}${os.EOL}${delimiter}`;
 }
 
 var commonjsGlobal = typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : typeof global !== 'undefined' ? global : typeof self !== 'undefined' ? self : {};
@@ -28779,21 +28749,6 @@ function getInput(name, options) {
     }
     return val.trim();
 }
-/**
- * Sets the value of an output.
- *
- * @param     name     name of the output to set
- * @param     value    value to store. Non-string values will be converted to a string via JSON.stringify
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function setOutput(name, value) {
-    const filePath = process.env['GITHUB_OUTPUT'] || '';
-    if (filePath) {
-        return issueFileCommand('OUTPUT', prepareKeyValueMessage(name, value));
-    }
-    process.stdout.write(os.EOL);
-    issueCommand('set-output', { name }, toCommandValue(value));
-}
 //-----------------------------------------------------------------------
 // Results
 //-----------------------------------------------------------------------
@@ -28835,83 +28790,6 @@ function info(message) {
  * @param {object} inputs Change-request inputs with a resolved configuration item.
  * @returns {Record<string, unknown>} The request payload.
  */
-function buildBody({
-  title,
-  description,
-  type,
-  cmdb_ci,
-  competence_center,
-  impact,
-  urgency,
-  justification,
-  implementation_plan,
-  risk_impact_analysis,
-  backout_plan,
-  test_plan,
-  start_date,
-  end_date
-}) {
-  return {
-    u_description_html: description,
-    short_description: title,
-    type,
-    ...Object.fromEntries(
-      Object.entries({
-        cmdb_ci,
-        u_competence_center: competence_center,
-        impact,
-        urgency,
-        justification,
-        implementation_plan,
-        risk_impact_analysis,
-        backout_plan,
-        test_plan,
-        start_date,
-        end_date
-      }).filter(([, value]) => value !== '')
-    )
-  }
-}
-
-/**
- * Resolves an exact configuration item name to its ServiceNow sys_id.
- *
- * ServiceNow derives the assignment group from the configuration item, so only
- * the configuration item needs to be resolved.
- *
- * @param {string} url ServiceNow instance URL.
- * @param {string} authorization Basic authorization header.
- * @param {string} name Exact configuration item name.
- * @returns {Promise<string>} Matching configuration item sys_id.
- */
-async function lookupConfigurationItem(url, authorization, name) {
-  const endpoint = new URL('/api/now/table/cmdb_ci', url);
-  endpoint.searchParams.set('sysparm_query', `name=${name}`);
-  endpoint.searchParams.set('sysparm_fields', 'name,sys_id');
-  endpoint.searchParams.set('sysparm_limit', '2');
-
-  const response = await fetch(endpoint, {
-    headers: { Authorization: authorization, Accept: 'application/json' }
-  });
-  if (!response.ok)
-    throw new Error(
-      `Request to ${endpoint} failed with status ${response.status} ${response.statusText}`
-    )
-
-  const data = await response.json();
-  if (!Array.isArray(data?.result))
-    throw new Error('Invalid configuration item lookup response')
-
-  const matches = data.result.filter((item) => item?.name === name);
-  if (matches.length !== 1)
-    throw new Error(
-      `Expected one configuration item named "${name}", found ${matches.length}`
-    )
-  if (!/^[0-9a-f]{32}$/i.test(matches[0].sys_id))
-    throw new Error(`Invalid sys_id for configuration item "${name}"`)
-
-  return matches[0].sys_id
-}
 
 /**
  * Builds the value of an HTTP Basic `Authorization` header.
@@ -28927,17 +28805,18 @@ function buildBasicAuth(credentials) {
 }
 
 /**
- * Sends a JSON POST request and throws if the response is not successful.
+ * Sends a JSON request and throws if the response is not successful.
  *
  * @param {object} options Request options.
  * @param {string} options.url Target URL.
+ * @param {string} options.method HTTP method.
  * @param {string} options.authorization Value of the `Authorization` header.
  * @param {Record<string, unknown>} options.body Payload, serialized as JSON.
  * @returns {Promise<Response>} The fetch response.
  */
-async function sendPost({ url, authorization, body }) {
+async function sendJsonRequest({ url, method, authorization, body }) {
   const response = await fetch(url, {
-    method: 'POST',
+    method,
     headers: {
       'Content-Type': 'application/json',
       Authorization: authorization
@@ -28954,75 +28833,56 @@ async function sendPost({ url, authorization, body }) {
 }
 
 /**
- * The main function for the action.
+ * Updates the actual start or end time of an existing change request.
  *
- * @returns {Promise<void>} Resolves when the action is complete.
+ * @param {'work_start' | 'work_end'} field ServiceNow field to update.
+ * @returns {Promise<void>} Resolves when the update is complete.
  */
-async function run() {
+async function runUpdate(field) {
   try {
     const credentials = getInput('credentials', { required: true });
     setSecret(credentials);
-
     const authorization = buildBasicAuth(credentials);
     setSecret(authorization);
 
-    const instanceUrl = getInput('url');
-    const templateId = getInput('standard_change_template_id');
-    const endpoint = templateId
-      ? `/api/sn_chg_rest/v1/change/standard/${encodeURIComponent(templateId)}`
-      : '/api/sn_chg_rest/v1/change';
-    const url = new URL(endpoint, instanceUrl).toString();
-    const title = getInput('title', { required: true });
-    const description = getInput('description', { required: true });
-    const type = templateId
-      ? 'Standard'
-      : getInput('type', { required: true });
-    const ciName = getInput('configuration_item');
-    const cmdb_ci = ciName
-      ? await lookupConfigurationItem(instanceUrl, authorization, ciName)
-      : '';
-    const body = buildBody({
-      title,
-      description,
-      type,
-      cmdb_ci,
-      competence_center: getInput('competence_center'),
-      impact: getInput('impact') || '3',
-      urgency: getInput('urgency') || '3',
-      justification: getInput('justification'),
-      implementation_plan: getInput('implementation_plan'),
-      risk_impact_analysis: getInput('risk_impact_analysis'),
-      backout_plan: getInput('backout_plan'),
-      test_plan: getInput('test_plan'),
-      start_date: getInput('start_date'),
-      end_date: getInput('end_date')
-    });
+    const sysId = getInput('sys_id', { required: true });
+    if (!/^[0-9a-f]{32}$/i.test(sysId))
+      throw new Error('sys_id must be a 32-character hexadecimal ID')
 
-    debug(`Sending POST request to ${url}`);
+    const timestamp =
+      getInput('timestamp') ||
+      new Date().toISOString().slice(0, 19).replace('T', ' ');
+    if (
+      !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(timestamp) ||
+      Number.isNaN(Date.parse(`${timestamp.replace(' ', 'T')}Z`)) ||
+      new Date(`${timestamp.replace(' ', 'T')}Z`)
+        .toISOString()
+        .slice(0, 19)
+        .replace('T', ' ') !== timestamp
+    )
+      throw new Error(
+        'timestamp must be a valid UTC date in YYYY-MM-DD HH:mm:ss format'
+      )
+
+    const url = new URL(
+      `/api/now/table/change_request/${sysId}`,
+      getInput('url')
+    ).toString();
+    const body = { [field]: timestamp };
+    debug(`Sending PATCH request to ${url}`);
     debug(`Request body: ${JSON.stringify(body)}`);
-    const response = await sendPost({ url, authorization, body });
-    info(`POST ${url} succeeded with status ${response.status}`);
-    const data = await response.json();
-    debug(`Response body: ${JSON.stringify(data)}`);
-    const sys_id = data?.result?.sys_id?.value ?? data?.result?.sys_id;
-    const number = data?.result?.number?.value ?? data?.result?.number;
-    if (typeof sys_id !== 'string' || !/^[0-9a-f]{32}$/i.test(sys_id))
-      throw new Error('Invalid sys_id in change request response')
-    if (typeof number !== 'string' || !number.trim())
-      throw new Error('Invalid number in change request response')
-
-    setOutput('sys_id', sys_id);
-    setOutput('number', number);
+    const response = await sendJsonRequest({
+      url,
+      method: 'PATCH',
+      authorization,
+      body
+    });
+    info(`PATCH ${url} succeeded with status ${response.status}`);
   } catch (error) {
     if (error instanceof Error) setFailed(error.message);
   }
 }
 
-/**
- * The entrypoint for the action. This file simply imports and runs the action's
- * main logic.
- */
-
 /* istanbul ignore next */
-run();
+runUpdate('work_start');
 //# sourceMappingURL=index.js.map

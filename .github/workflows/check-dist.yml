@@ -1,12 +1,8 @@
-# In JavaScript actions, `dist/` is a special directory. When you reference
-# an action with the `uses:` property, `dist/index.js` is the code that will be
-# run. For this project, the `dist/index.js` file is transpiled from other
-# source files. This workflow ensures the `dist/` directory contains the
-# expected transpiled code.
+# Each JavaScript action has its own `dist/index.js` bundle. This workflow
+# ensures the bundled code matches the sources.
 #
 # If this workflow is run from a feature branch, it will act as an additional CI
-# check and fail if the checked-in `dist/` directory does not match what is
-# expected from the build.
+# check and fail if the checked-in bundles do not match the build.
 name: Check Transpiled JavaScript
 
 on:
@@ -37,31 +33,31 @@ jobs:
           node-version-file: .node-version
           cache: npm
 
-      - name: Remove dist/ Directory
+      - name: Remove generated bundles
         id: remove-dist
-        run: npx rimraf ./dist
+        run: npx rimraf ./dist ./create/dist ./start/dist ./finish/dist
 
       - name: Install Dependencies
         id: install
         run: npm ci
 
-      - name: Build dist/ Directory
+      - name: Build action bundles
         id: build
         run: npm run bundle
 
-      # This will fail the workflow if the `dist/` directory is different than
-      # expected.
+      # This will fail if any checked-in bundle differs from its source.
       - name: Compare Directories
         id: diff
         run: |
-          if [ ! -d dist/ ]; then
-            echo "Expected dist/ directory does not exist.  See status below:"
-            ls -la ./
-            exit 1
-          fi
-          if [ "$(git diff --ignore-space-at-eol --text dist/ | wc -l)" -gt "0" ]; then
+          for bundle in create/dist/index.js start/dist/index.js finish/dist/index.js; do
+            if [ ! -f "$bundle" ] || ! git ls-files --error-unmatch "$bundle" > /dev/null; then
+              echo "Missing tracked bundle: $bundle"
+              exit 1
+            fi
+          done
+          if [ -n "$(git status --porcelain -- dist/ create/dist/ start/dist/ finish/dist/)" ]; then
             echo "Detected uncommitted changes after build. See status below:"
-            git diff --ignore-space-at-eol --text dist/
+            git status --short -- dist/ create/dist/ start/dist/ finish/dist/
             exit 1
           fi
 
@@ -73,4 +69,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: dist
-          path: dist/
+          path: |
+            create/dist/
+            start/dist/
+            finish/dist/

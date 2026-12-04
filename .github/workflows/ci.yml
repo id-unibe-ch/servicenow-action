@@ -55,7 +55,7 @@ jobs:
 
       - name: Test Local Action
         id: test-action
-        uses: ./
+        uses: ./create
         with:
           # Placeholder: point at a public echo endpoint until the real URL and
           # credentials secret are available.

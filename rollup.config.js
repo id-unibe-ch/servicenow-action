@@ -3,15 +3,19 @@
 import commonjs from '@rollup/plugin-commonjs'
 import { nodeResolve } from '@rollup/plugin-node-resolve'
 
-const config = {
-  input: 'src/index.js',
+const config = [
+  ['src/index.js', 'create/dist/index.js'],
+  ['src/start.js', 'start/dist/index.js'],
+  ['src/finish.js', 'finish/dist/index.js']
+].map(([input, file]) => ({
+  input,
   output: {
     esModule: true,
-    file: 'dist/index.js',
+    file,
     format: 'es',
     sourcemap: true
   },
   plugins: [commonjs(), nodeResolve({ preferBuiltins: true })]
-}
+}))
 
 export default config

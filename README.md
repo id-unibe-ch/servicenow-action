@@ -6,9 +6,9 @@
 [![CodeQL](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/codeql-analysis.yml)
 [![Coverage](./badges/coverage.svg)](./badges/coverage.svg)
 
-Create a ServiceNow change request from a GitHub Actions workflow. The action
-uses HTTP Basic authentication and exposes the created request's number and
-sys_id as outputs.
+Create a ServiceNow change request and record its actual start and finish times
+from GitHub Actions workflows. All three actions use HTTP Basic authentication;
+the create action exposes the request's number and sys_id as outputs.
 
 Credentials are provided as an organisation secret named
 `SERVICENOW_CREDENTIAL`. Ensure this repository has access to that secret.
@@ -73,12 +73,14 @@ need to perform some initial setup steps before you can develop your action.
 
 ## Update the Action Metadata
 
-The [`action.yml`](action.yml) file defines metadata about your action, such as
-input(s) and output(s). For details about this file, see
+The [`create/action.yml`](create/action.yml),
+[`start/action.yml`](start/action.yml) and
+[`finish/action.yml`](finish/action.yml) files define metadata for each action,
+including inputs and outputs. For details, see
 [Metadata syntax for GitHub Actions](https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions).
 
-When you copy this repository, update `action.yml` with the name, description,
-inputs, and outputs for your action.
+When you copy this repository, update the action metadata with the names,
+descriptions, inputs, and outputs for your actions.
 
 ## Update the Action Code
 
@@ -146,7 +148,7 @@ So, what are you waiting for? Go ahead and start customizing your action!
 
      ```bash
      # npx @github/local action <action-yaml-path> <entrypoint> <dotenv-file>
-     npx @github/local-action . src/main.js .env
+     npx @github/local-action create src/main.js .env
      ```
 
    You can provide a `.env` file to the `local-action` CLI to set environment
@@ -191,7 +193,7 @@ steps:
 
   - name: Test Local Action
     id: test-action
-    uses: ./
+    uses: ./create
     with:
       credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
       title: Scheduled maintenance
@@ -219,7 +221,9 @@ in the GitHub Actions toolkit.
 
 To include the action in a workflow in another repository, you can use the
 `uses` syntax with the `@` symbol to reference a specific branch, tag, or commit
-hash.
+hash. The `create/` action creates a change request; the `start/` and `finish/`
+actions update its actual work times. There is no action at the repository root;
+callers must include one of these paths.
 
 ```yaml
 steps:
@@ -229,7 +233,7 @@ steps:
 
   - name: Test Local Action
     id: test-action
-    uses: id-unibe-ch/servicenow-action@v1 # Commit with the `v1` tag
+    uses: id-unibe-ch/servicenow-action/create@v1 # Commit with the `v1` tag
     with:
       credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
       url: https://serviceportaltest.unibe.ch
@@ -237,6 +241,45 @@ steps:
       description: Deploy the update
       type: Normal
 ```
+
+For example, use the `sys_id` output from create to record when implementation
+begins and ends. In a separate job, expose the `sys_id` as a job output and pass
+it through `needs`.
+
+```yaml
+steps:
+  - name: Create change
+    id: change
+    uses: id-unibe-ch/servicenow-action/create@v1
+    with:
+      credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
+      title: Scheduled maintenance
+      description: Deploy the update
+      type: Normal
+
+  - name: Start implementation
+    uses: id-unibe-ch/servicenow-action/start@v1
+    with:
+      credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
+      sys_id: ${{ steps.change.outputs.sys_id }}
+
+  # Deployment steps go here.
+
+  - name: Finish implementation
+    uses: id-unibe-ch/servicenow-action/finish@v1
+    with:
+      credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
+      sys_id: ${{ steps.change.outputs.sys_id }}
+```
+
+Both update actions accept the same optional `url` as create, require a
+32-character hexadecimal `sys_id`, and accept an optional `timestamp` in UTC
+`YYYY-MM-DD HH:mm:ss` format. If omitted, `timestamp` is the current UTC time
+when the step runs. To record a specific time, pass `timestamp` explicitly.
+Start PATCHes only `work_start`; finish PATCHes only `work_end` at
+`/api/now/table/change_request/{sys_id}`. Neither changes the request state. The
+step fails for invalid input or a non-2xx response. Planned `start_date` and
+`end_date` are separate create inputs and are not changed by these actions.
 
 ### Inputs
 

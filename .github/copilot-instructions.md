@@ -1,13 +1,9 @@
 # Copilot Instructions
 
-This GitHub Action is written in JavaScript and transpiled to a single file.
-Both the JavaScript sources and the **generated** JavaScript code are contained
-in this repository. The JavaScript sources are contained in the `src` directory
-and the code invoked by GitHub Actions is contained in the `dist` directory. A
-GitHub Actions workflow checks that the JavaScript code in `dist` is up-to-date.
-Therefore, you should not review any changes to the contents of the `dist`
-folder and it is expected that the JavaScript code in `dist` closely mirrors the
-code it is generated from.
+These GitHub Actions share JavaScript sources in `src/`. Each entrypoint is
+transpiled to its own generated `create/dist/`, `start/dist/`, or `finish/dist/`
+bundle. A GitHub Actions workflow checks that these bundles are up-to-date. Do
+not review generated bundle contents; review the sources instead.
 
 ## Repository Structure
 
@@ -20,7 +16,9 @@ code it is generated from.
 | `.licenses/`         | License Information                                      |
 | `.vscode/`           | Visual Studio Code Configuration                         |
 | `badges/`            | Badges for readme                                        |
-| `dist/`              | Generated JavaScript Code                                |
+| `create/`            | Create action metadata and generated bundle              |
+| `start/`             | Start action metadata and generated bundle               |
+| `finish/`            | Finish action metadata and generated bundle              |
 | `src/`               | JavaScript Source Code                                   |
 | `.env.example`       | Environment Variables Example for `@github/local-action` |
 | `.licensed.yml`      | Licensed Configuration                                   |
@@ -28,7 +26,6 @@ code it is generated from.
 | `.node-version`      | Node.js Version Configuration                            |
 | `.prettierrc.yml`    | Prettier Formatter Configuration                         |
 | `.yaml-lint.yml`     | YAML Linter Configuration                                |
-| `action.yml`         | GitHub Action Metadata                                   |
 | `CODEOWNERS`         | Code Owners File                                         |
 | `eslint.config.mjs`  | ESLint Configuration                                     |
 | `jest.config.js`     | Jest Configuration                                       |

@@ -3,7 +3,7 @@ import {
   buildBasicAuth,
   buildBody,
   lookupConfigurationItem,
-  sendPost
+  sendJsonRequest
 } from './post.js'
 
 /**
@@ -61,7 +61,12 @@ export async function run() {
 
     core.debug(`Sending POST request to ${url}`)
     core.debug(`Request body: ${JSON.stringify(body)}`)
-    const response = await sendPost({ url, authorization, body })
+    const response = await sendJsonRequest({
+      url,
+      method: 'POST',
+      authorization,
+      body
+    })
     core.info(`POST ${url} succeeded with status ${response.status}`)
     const data = await response.json()
     core.debug(`Response body: ${JSON.stringify(data)}`)
