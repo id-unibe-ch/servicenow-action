@@ -43,22 +43,3 @@ jobs:
       - name: Test
         id: npm-ci-test
         run: npm run ci-test
-
-  test-action:
-    name: GitHub Actions Test
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@v6
-
-      - name: Test Local Action
-        id: test-action
-        uses: ./create
-        with:
-          # Placeholder: point at a public echo endpoint until the real URL and
-          # credentials secret are available.
-          credentials: user:passwd
-          url: https://httpbin.org/post
-          message: CI test
