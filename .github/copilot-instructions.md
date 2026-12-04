@@ -1,9 +1,10 @@
 # Copilot Instructions
 
 These GitHub Actions share JavaScript sources in `src/`. Each entrypoint is
-transpiled to its own generated `create/dist/`, `start/dist/`, or `finish/dist/`
-bundle. A GitHub Actions workflow checks that these bundles are up-to-date. Do
-not review generated bundle contents; review the sources instead.
+transpiled to its own generated `create/dist/`, `start/dist/`, `finish/dist/`,
+or `transition/dist/` bundle. A GitHub Actions workflow checks that these
+bundles are up-to-date. Do not review generated bundle contents; review the
+sources instead.
 
 ## Repository Structure
 
@@ -19,6 +20,7 @@ not review generated bundle contents; review the sources instead.
 | `create/`            | Create action metadata and generated bundle              |
 | `start/`             | Start action metadata and generated bundle               |
 | `finish/`            | Finish action metadata and generated bundle              |
+| `transition/`        | State transition action metadata and generated bundle    |
 | `src/`               | JavaScript Source Code                                   |
 | `.env.example`       | Environment Variables Example for `@github/local-action` |
 | `.licensed.yml`      | Licensed Configuration                                   |

@@ -52,6 +52,7 @@ describe('main.js', () => {
     expect(options.method).toBe('POST')
     expect(options.headers).toEqual({
       'Content-Type': 'application/json',
+      Accept: 'application/json',
       Authorization: authorization
     })
     expect(JSON.parse(options.body)).toEqual({

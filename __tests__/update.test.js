@@ -50,6 +50,7 @@ describe('update.js', () => {
           method: 'PATCH',
           headers: {
             'Content-Type': 'application/json',
+            Accept: 'application/json',
             Authorization: authorization
           },
           body: JSON.stringify({ [field]: '2026-12-04 08:15:30' })

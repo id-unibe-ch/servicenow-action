@@ -18,7 +18,8 @@ const finalNewline = {
 const config = [
   ['src/index.js', 'create/dist/index.js'],
   ['src/start.js', 'start/dist/index.js'],
-  ['src/finish.js', 'finish/dist/index.js']
+  ['src/finish.js', 'finish/dist/index.js'],
+  ['src/transition-entry.js', 'transition/dist/index.js']
 ].map(([input, file]) => ({
   input,
   output: {

@@ -1,0 +1,25 @@
+name: Transition ServiceNow Change Request
+description: Transitions a change request to a currently available state
+author: id-unibe-ch
+
+inputs:
+  credentials:
+    description: HTTP Basic credentials in `user:password` format. Use a secret.
+    required: true
+  url:
+    description: Base URL of the ServiceNow instance.
+    required: false
+    default: https://serviceportaltest.unibe.ch
+  sys_id:
+    description: sys_id of the change request to transition.
+    required: true
+  state:
+    description:
+      Target state label; one of New, Assess, Authorize, Scheduled, Implement,
+      Review, Closed, or Canceled. The Change Management API determines which
+      states are currently available.
+    required: true
+
+runs:
+  using: node24
+  main: dist/index.js

@@ -35,7 +35,8 @@ jobs:
 
       - name: Remove generated bundles
         id: remove-dist
-        run: npx rimraf ./dist ./create/dist ./start/dist ./finish/dist
+        run: |
+          npx rimraf ./dist ./create/dist ./start/dist ./finish/dist ./transition/dist
 
       - name: Install Dependencies
         id: install
@@ -49,15 +50,15 @@ jobs:
       - name: Compare Directories
         id: diff
         run: |
-          for bundle in create/dist/index.js start/dist/index.js finish/dist/index.js; do
+          for bundle in create/dist/index.js start/dist/index.js finish/dist/index.js transition/dist/index.js; do
             if [ ! -f "$bundle" ] || ! git ls-files --error-unmatch "$bundle" > /dev/null; then
               echo "Missing tracked bundle: $bundle"
               exit 1
             fi
           done
-          if [ -n "$(git status --porcelain -- dist/ create/dist/ start/dist/ finish/dist/)" ]; then
+          if [ -n "$(git status --porcelain -- dist/ create/dist/ start/dist/ finish/dist/ transition/dist/)" ]; then
             echo "Detected uncommitted changes after build. See status below:"
-            git status --short -- dist/ create/dist/ start/dist/ finish/dist/
+            git status --short -- dist/ create/dist/ start/dist/ finish/dist/ transition/dist/
             exit 1
           fi
 
@@ -73,3 +74,4 @@ jobs:
             create/dist/
             start/dist/
             finish/dist/
+            transition/dist/

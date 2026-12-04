@@ -28933,18 +28933,21 @@ function buildBasicAuth(credentials) {
  * @param {string} options.url Target URL.
  * @param {string} options.method HTTP method.
  * @param {string} options.authorization Value of the `Authorization` header.
- * @param {Record<string, unknown>} options.body Payload, serialized as JSON.
+ * @param {Record<string, unknown>} [options.body] Optional payload, serialized as JSON.
  * @returns {Promise<Response>} The fetch response.
  */
 async function sendJsonRequest({ url, method, authorization, body }) {
-  const response = await fetch(url, {
+  const request = {
     method,
     headers: {
       'Content-Type': 'application/json',
+      Accept: 'application/json',
       Authorization: authorization
-    },
-    body: JSON.stringify(body)
-  });
+    }
+  };
+  if (body !== undefined) request.body = JSON.stringify(body);
+
+  const response = await fetch(url, request);
 
   if (!response.ok)
     throw new Error(

@@ -6,9 +6,10 @@
 [![CodeQL](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/id-unibe-ch/servicenow-action/actions/workflows/codeql-analysis.yml)
 [![Coverage](./badges/coverage.svg)](./badges/coverage.svg)
 
-Create a ServiceNow change request and record its actual start and finish times
-from GitHub Actions workflows. All three actions use HTTP Basic authentication;
-the create action exposes the request's number and sys_id as outputs.
+Create a ServiceNow change request, record its actual start and finish times,
+and transition its state from GitHub Actions workflows. All actions use HTTP
+Basic authentication; the create action exposes the request's number and sys_id
+as outputs.
 
 Credentials are provided as an organisation secret named
 `SERVICENOW_CREDENTIAL`. Ensure this repository has access to that secret.
@@ -75,8 +76,9 @@ need to perform some initial setup steps before you can develop your action.
 
 The [`create/action.yml`](create/action.yml),
 [`start/action.yml`](start/action.yml) and
-[`finish/action.yml`](finish/action.yml) files define metadata for each action,
-including inputs and outputs. For details, see
+[`finish/action.yml`](finish/action.yml) and
+[`transition/action.yml`](transition/action.yml) files define metadata for each
+action, including inputs and outputs. For details, see
 [Metadata syntax for GitHub Actions](https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions).
 
 When you copy this repository, update the action metadata with the names,
@@ -221,9 +223,10 @@ in the GitHub Actions toolkit.
 
 To include the action in a workflow in another repository, you can use the
 `uses` syntax with the `@` symbol to reference a specific branch, tag, or commit
-hash. The `create/` action creates a change request; the `start/` and `finish/`
-actions update its actual work times. There is no action at the repository root;
-callers must include one of these paths.
+hash. The `create/` action creates a change request; `start/` and `finish/`
+record its actual work times; `transition/` moves it to an available state.
+There is no action at the repository root; callers must include one of these
+paths.
 
 ```yaml
 steps:
@@ -280,6 +283,24 @@ Start PATCHes only `work_start`; finish PATCHes only `work_end` at
 `/api/now/table/change_request/{sys_id}`. Neither changes the request state. The
 step fails for invalid input or a non-2xx response. Planned `start_date` and
 `end_date` are separate create inputs and are not changed by these actions.
+
+The `transition/` action requires the change request's `sys_id` and a target
+`state` label: `New`, `Assess`, `Authorize`, `Scheduled`, `Implement`, `Review`,
+`Closed`, or `Canceled`. It first calls the Change Management API's
+`GET /api/sn_chg_rest/change/{sys_id}/nextstates`, resolves the instance's state
+labels, and fails without updating when the requested state is not available. It
+then sends the requested state to `PATCH /api/sn_chg_rest/change/{sys_id}`.
+State availability is determined by ServiceNow's configured change model; the
+action does not encode transition rules.
+
+```yaml
+- name: Transition change to implementation
+  uses: id-unibe-ch/servicenow-action/transition@v1
+  with:
+    credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
+    sys_id: ${{ steps.change.outputs.sys_id }}
+    state: Implement
+```
 
 ### Inputs
 
@@ -341,6 +362,15 @@ workflow logs, enable
 by setting `ACTIONS_STEP_DEBUG` to `true` as a repository variable or secret.
 The authentication header is not included in these debug messages. Avoid putting
 sensitive data in change-request fields when enabling debug logging.
+
+### Transition action inputs
+
+| Input         | Required | Default                              | Description                                                  |
+| ------------- | -------- | ------------------------------------ | ------------------------------------------------------------ |
+| `credentials` | yes      |                                      | HTTP Basic credentials as `user:password`; use a secret      |
+| `url`         | no       | `https://serviceportaltest.unibe.ch` | ServiceNow instance base URL                                 |
+| `sys_id`      | yes      |                                      | 32-character hexadecimal ID of the change request            |
+| `state`       | yes      |                                      | Target label; the action checks availability with ServiceNow |
 
 ## Dependency License Management
 
