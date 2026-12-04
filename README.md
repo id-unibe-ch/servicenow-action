@@ -46,7 +46,9 @@ steps:
 a standard change from a template, provide `standard_change_template_id` instead
 of `type`. The action returns the change request's `number` and `sys_id`; use
 `sys_id` to refer to the request in subsequent actions. Its `state` output is
-the current state name read back from ServiceNow after creation.
+the current state name read back from ServiceNow after creation. Do not assume
+the initial state is `New`: ServiceNow may advance it based on supplied fields,
+including planned dates.
 
 | Input                         | Required                         | Default       | Description                                   |
 | ----------------------------- | -------------------------------- | ------------- | --------------------------------------------- |
@@ -92,9 +94,10 @@ by its exact name. The action uses the matching item to populate the request.
 ### Transition a change request
 
 `transition` moves the request to a state available for it in your ServiceNow
-change process. Supported state labels are `New`, `Assess`, `Authorize`,
-`Scheduled`, `Implement`, `Review`, `Closed`, and `Canceled`. A label may not be
-available for every request.
+change process. State labels vary by request and instance; for example, a
+Standard change may offer `Schedule` while a Normal change offers `Assess`. If
+the requested state is unavailable, the action fails and lists the transitions
+currently available for that specific request, or says when none are available.
 
 | Input         | Required | Default       | Description                                           |
 | ------------- | -------- | ------------- | ----------------------------------------------------- |

@@ -28941,18 +28941,29 @@ async function runTransition() {
       !Array.isArray(result?.available_states) ||
       typeof result?.state_label !== 'object' ||
       result.state_label === null ||
-      Array.isArray(result.state_label)
+      Array.isArray(result.state_label) ||
+      !result.available_states.every(
+        (value) =>
+          typeof value === 'string' &&
+          typeof result.state_label[value] === 'string' &&
+          result.state_label[value].trim()
+      )
     )
       throw new Error('Invalid available states response')
 
-    const availableState = result.available_states.find(
-      (value) =>
-        typeof value === 'string' &&
-        typeof result.state_label[value] === 'string' &&
-        result.state_label[value].trim().toLowerCase() === state.toLowerCase()
+    const availableLabels = result.available_states.map((value) =>
+      result.state_label[value].trim()
+    );
+    const availableState = availableLabels.some(
+      (label) => label.toLowerCase() === state.toLowerCase()
     );
     if (!availableState)
-      throw new Error(`State "${state}" is not available for change request`)
+      throw new Error(
+        `State "${state}" is not available for change request ${sysId}. ` +
+          (availableLabels.length
+            ? `Available transitions: ${availableLabels.join(', ')}`
+            : 'No transitions are currently available.')
+      )
 
     const url = new URL(
       `/api/sn_chg_rest/change/${sysId}`,

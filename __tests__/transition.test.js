@@ -95,33 +95,78 @@ describe('transition.js', () => {
     expect(core.setFailed).not.toHaveBeenCalled()
   })
 
-  it('rejects a state missing from the API response without PATCHing', async () => {
+  it.each([
+    [
+      'Standard',
+      ['-5', '-3'],
+      { '-5': 'New', '-3': 'Schedule' },
+      'New, Schedule'
+    ],
+    ['Normal', ['-5', '-4'], { '-5': 'New', '-4': 'Assess' }, 'New, Assess']
+  ])(
+    'reports available %s transitions without PATCHing',
+    async (type, available_states, state_label, labels) => {
+      core.getInput.mockImplementation(
+        (name) => ({ ...inputs, state: 'Closed' })[name] ?? ''
+      )
+      global.fetch.mockReset().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: jest.fn().mockResolvedValue({
+          result: { available_states, state_label }
+        })
+      })
+
+      await runTransition()
+
+      expect(core.setFailed).toHaveBeenCalledWith(
+        `State "Closed" is not available for change request ${changeId}. Available transitions: ${labels}`
+      )
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  it('reports when no transitions are available without PATCHing', async () => {
     core.getInput.mockImplementation(
       (name) => ({ ...inputs, state: 'Closed' })[name] ?? ''
     )
-
-    await runTransition()
-
-    expect(core.setFailed).toHaveBeenCalledWith(
-      'State "Closed" is not available for change request'
-    )
-    expect(global.fetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('rejects an invalid available-states response without PATCHing', async () => {
     global.fetch.mockReset().mockResolvedValueOnce({
       ok: true,
       status: 200,
-      json: jest.fn().mockResolvedValue({ result: { available_states: [] } })
+      json: jest.fn().mockResolvedValue({
+        result: { available_states: [], state_label: {} }
+      })
     })
 
     await runTransition()
 
     expect(core.setFailed).toHaveBeenCalledWith(
-      'Invalid available states response'
+      `State "Closed" is not available for change request ${changeId}. No transitions are currently available.`
     )
     expect(global.fetch).toHaveBeenCalledTimes(1)
   })
+
+  it.each([
+    { available_states: [] },
+    { available_states: ['-4'], state_label: {} },
+    { available_states: ['-4'], state_label: { '-4': ' ' } }
+  ])(
+    'rejects an invalid available-states response without PATCHing',
+    async (result) => {
+      global.fetch.mockReset().mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: jest.fn().mockResolvedValue({ result })
+      })
+
+      await runTransition()
+
+      expect(core.setFailed).toHaveBeenCalledWith(
+        'Invalid available states response'
+      )
+      expect(global.fetch).toHaveBeenCalledTimes(1)
+    }
+  )
 
   it.each(['', 'not-an-id', 'a91929418b69435099df4da5d8c059ca/other'])(
     'rejects a missing or invalid sys_id before making requests',

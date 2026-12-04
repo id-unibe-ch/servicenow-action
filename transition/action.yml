@@ -15,9 +15,8 @@ inputs:
     required: true
   state:
     description:
-      Target state label; one of New, Assess, Authorize, Scheduled, Implement,
-      Review, Closed, or Canceled. The Change Management API determines which
-      states are currently available.
+      Target state label. The Change Management API determines which labels are
+      currently available for the request.
     required: true
 
 outputs:
