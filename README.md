@@ -140,24 +140,39 @@ So, what are you waiting for? Go ahead and start customizing your action!
    your JavaScript action locally without having to commit and push your changes
    to a repository.
 
-   The `local-action` utility can be run in the following ways:
-   - Visual Studio Code Debugger
+   From the repository root, copy the example for each action you want to run:
 
-     Make sure to review and, if needed, update
-     [`.vscode/launch.json`](./.vscode/launch.json)
+   ```bash
+   cp create/.env.example create/.env
+   cp start/.env.example start/.env
+   cp finish/.env.example finish/.env
+   cp transition/.env.example transition/.env
+   ```
 
-   - Terminal/Command Prompt
+   Edit the relevant `.env` file: replace `INPUT_CREDENTIALS` with test-instance
+   credentials (`user:password`), set `INPUT_URL` to your instance, and fill in
+   the other `INPUT_` values. For create, set `INPUT_TITLE` and
+   `INPUT_DESCRIPTION`, and either `INPUT_TYPE=Normal` or
+   `INPUT_STANDARD_CHANGE_TEMPLATE_ID` for a standard change. For start, finish,
+   and transition, replace `INPUT_SYS_ID` with the 32-character ID returned by
+   create (or an existing test change); set `INPUT_STATE` to an available state
+   for transition. The blank `INPUT_TIMESTAMP` uses the current UTC time.
 
-     ```bash
-     # npx @github/local action <action-yaml-path> <entrypoint> <dotenv-file>
-     npx @github/local-action create src/main.js .env
-     ```
+   ```bash
+   npm run local-action             # create
+   npm run local-action:start
+   npm run local-action:finish
+   npm run local-action:transition
+   ```
 
-   You can provide a `.env` file to the `local-action` CLI to set environment
-   variables used by the GitHub Actions Toolkit. For example, setting inputs and
-   event payload data used by your action. For more information, see the example
-   file, [`.env.example`](./.env.example), and the
-   [GitHub Actions Documentation](https://docs.github.com/en/actions/learn-github-actions/variables#default-environment-variables).
+   Run only the actions you need, in the intended order. These commands call
+   `@github/local-action` with the matching metadata, source entrypoint, and
+   `.env` file; they **send real requests** to the configured ServiceNow
+   instance. The `.env` files are ignored by Git; do not commit credentials. The
+   [VS Code debug configuration](./.vscode/launch.json) runs create with
+   `create/.env`. See
+   [GitHub Actions environment variables](https://docs.github.com/en/actions/learn-github-actions/variables#default-environment-variables)
+   for other variables you can set locally.
 
 1. Commit your changes
 

@@ -7,7 +7,12 @@
       "request": "launch",
       "runtimeExecutable": "npx",
       "cwd": "${workspaceRoot}",
-      "args": ["@github/local-action", "create", "src/main.js", ".env"],
+      "args": [
+        "@github/local-action",
+        "create",
+        "../src/main.js",
+        "create/.env"
+      ],
       "console": "integratedTerminal",
       "skipFiles": ["<node_internals>/**", "node_modules/**"]
     }
