@@ -69,6 +69,12 @@ inputs:
     description: Planned end date in `Y-m-d H:i:s` format.
     required: false
 
+outputs:
+  sys_id:
+    description: sys_id of the created change request.
+  number:
+    description: Number of the created change request.
+
 runs:
   using: node24
   main: dist/index.js

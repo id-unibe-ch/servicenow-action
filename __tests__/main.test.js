@@ -15,6 +15,8 @@ const inputs = {
 const authorization = `Basic ${Buffer.from('user:pass').toString('base64')}`
 const ciId = 'e91929418b69435099df4da5d8c059ca'
 const competenceCenterId = '910aa67fdbc4185078ed3e48229619c2'
+const changeId = 'a91929418b69435099df4da5d8c059ca'
+const changeNumber = 'CHG0012345'
 
 describe('main.js', () => {
   const originalFetch = global.fetch
@@ -30,7 +32,9 @@ describe('main.js', () => {
       ok: true,
       status: 201,
       statusText: 'Created',
-      json: jest.fn().mockResolvedValue({ result: {} })
+      json: jest.fn().mockResolvedValue({
+        result: { sys_id: changeId, number: changeNumber }
+      })
     })
   })
 
@@ -58,6 +62,35 @@ describe('main.js', () => {
       urgency: '3'
     })
     expect(core.setFailed).not.toHaveBeenCalled()
+    expect(core.setOutput).toHaveBeenCalledWith('sys_id', changeId)
+    expect(core.setOutput).toHaveBeenCalledWith('number', changeNumber)
+    expect(core.debug).toHaveBeenCalledWith(
+      `Response body: ${JSON.stringify({ result: { sys_id: changeId, number: changeNumber } })}`
+    )
+  })
+
+  it('exposes values from a ServiceNow response with display values', async () => {
+    const data = {
+      result: {
+        sys_id: { display_value: changeId, value: changeId },
+        number: { display_value: changeNumber, value: changeNumber },
+        type: { display_value: 'Normal', value: 'normal' }
+      }
+    }
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: jest.fn().mockResolvedValue(data)
+    })
+
+    await run()
+
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(core.setOutput).toHaveBeenCalledWith('sys_id', changeId)
+    expect(core.setOutput).toHaveBeenCalledWith('number', changeNumber)
+    expect(core.debug).toHaveBeenCalledWith(
+      `Response body: ${JSON.stringify(data)}`
+    )
   })
 
   it('looks up an exact configuration item name before POSTing its sys_id and the other inputs', async () => {
@@ -254,7 +287,53 @@ describe('main.js', () => {
     expect(core.setFailed).toHaveBeenCalledWith(
       'Request to https://example.com/api/sn_chg_rest/v1/change failed with status 500 Server Error'
     )
+    expect(core.setOutput).not.toHaveBeenCalled()
   })
+
+  it.each([
+    [{ result: {} }, 'Invalid sys_id in change request response'],
+    [
+      { result: { sys_id: 'invalid', number: changeNumber } },
+      'Invalid sys_id in change request response'
+    ],
+    [
+      { result: { sys_id: changeId, number: '' } },
+      'Invalid number in change request response'
+    ],
+    [
+      {
+        result: {
+          sys_id: { display_value: changeId, value: '' },
+          number: { display_value: changeNumber, value: changeNumber }
+        }
+      },
+      'Invalid sys_id in change request response'
+    ],
+    [
+      {
+        result: {
+          sys_id: { display_value: changeId, value: changeId },
+          number: { display_value: changeNumber, value: '' }
+        }
+      },
+      'Invalid number in change request response'
+    ],
+    [null, 'Invalid sys_id in change request response']
+  ])(
+    'fails without outputs for an invalid POST response',
+    async (data, error) => {
+      global.fetch.mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: jest.fn().mockResolvedValue(data)
+      })
+
+      await run()
+
+      expect(core.setFailed).toHaveBeenCalledWith(error)
+      expect(core.setOutput).not.toHaveBeenCalled()
+    }
+  )
 
   it('masks credentials and the encoded header', async () => {
     await run()

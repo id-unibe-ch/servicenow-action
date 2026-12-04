@@ -200,6 +200,12 @@ steps:
       type: Normal
       start_date: '2026-12-03 16:00:00'
       end_date: '2026-12-03 17:00:00'
+
+  - name: Use created change
+    env:
+      CHANGE_NUMBER: ${{ steps.test-action.outputs.number }}
+      CHANGE_SYS_ID: ${{ steps.test-action.outputs.sys_id }}
+    run: echo "Created $CHANGE_NUMBER ($CHANGE_SYS_ID)"
 ```
 
 For example workflow runs, check out the
@@ -281,9 +287,14 @@ body maps `title` to `short_description` and `description` to
 }
 ```
 
-The step fails if the response status is not 2xx.
+The step fails if the response status is not 2xx. It also fails if the response
+does not contain a valid `result.sys_id` and nonempty `result.number`. The
+action uses the `value` of each field when ServiceNow returns a field object
+with `display_value` and `value`. On success, it exposes `sys_id` and `number`
+as step outputs for subsequent steps, as shown above.
 
-To see the target endpoint and JSON request body in the workflow logs, enable
+To see the target endpoint, JSON request body and parsed response body in the
+workflow logs, enable
 [step debug logging](https://docs.github.com/en/actions/how-tos/monitor-workflows/enable-debug-logging)
 by setting `ACTIONS_STEP_DEBUG` to `true` as a repository variable or secret.
 The authentication header is not included in these debug messages. Avoid putting

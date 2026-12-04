@@ -31,9 +31,17 @@ export async function run() {
       ? 'Standard'
       : core.getInput('type', { required: true })
     const ciName = core.getInput('configuration_item')
-    const cmdb_ci = ciName
-      ? await lookupConfigurationItem(instanceUrl, authorization, ciName)
-      : ''
+
+    let cmdb_ci = ''
+    if (ciName) {
+      core.debug(`Lookup CI item ${ciName}`)
+      cmdb_ci = await lookupConfigurationItem(
+        instanceUrl,
+        authorization,
+        ciName
+      )
+    }
+
     const body = buildBody({
       title,
       description,
@@ -55,7 +63,17 @@ export async function run() {
     core.debug(`Request body: ${JSON.stringify(body)}`)
     const response = await sendPost({ url, authorization, body })
     core.info(`POST ${url} succeeded with status ${response.status}`)
-    core.debug(`Response body: ${JSON.stringify(response)}`)
+    const data = await response.json()
+    core.debug(`Response body: ${JSON.stringify(data)}`)
+    const sys_id = data?.result?.sys_id?.value ?? data?.result?.sys_id
+    const number = data?.result?.number?.value ?? data?.result?.number
+    if (typeof sys_id !== 'string' || !/^[0-9a-f]{32}$/i.test(sys_id))
+      throw new Error('Invalid sys_id in change request response')
+    if (typeof number !== 'string' || !number.trim())
+      throw new Error('Invalid number in change request response')
+
+    core.setOutput('sys_id', sys_id)
+    core.setOutput('number', number)
   } catch (error) {
     if (error instanceof Error) core.setFailed(error.message)
   }
