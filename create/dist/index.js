@@ -28958,6 +28958,32 @@ async function sendJsonRequest({ url, method, authorization, body }) {
 }
 
 /**
+ * Reads a change request's current state label.
+ *
+ * @param {string} url Change-request endpoint URL.
+ * @param {string} authorization Value of the `Authorization` header.
+ * @returns {Promise<string>} Current state display name.
+ */
+async function readCurrentState(url, authorization) {
+  const response = await sendJsonRequest({
+    url,
+    method: 'GET',
+    authorization
+  });
+  const data = await response.json();
+  const state = data?.result?.state;
+  const stateName = typeof state === 'string' ? state : state?.display_value;
+  if (
+    typeof stateName !== 'string' ||
+    !stateName.trim() ||
+    /^-?\d+$/.test(stateName.trim())
+  )
+    throw new Error('Invalid current state response')
+
+  return stateName.trim()
+}
+
+/**
  * The main function for the action.
  *
  * @returns {Promise<void>} Resolves when the action is complete.
@@ -29028,8 +29054,15 @@ async function run() {
     if (typeof number !== 'string' || !number.trim())
       throw new Error('Invalid number in change request response')
 
+    const changeUrl = new URL(
+      `/api/sn_chg_rest/change/${sys_id}`,
+      instanceUrl
+    ).toString();
+    const state = await readCurrentState(changeUrl, authorization);
+
     setOutput('sys_id', sys_id);
     setOutput('number', number);
+    setOutput('state', state);
   } catch (error) {
     if (error instanceof Error) setFailed(error.message);
   }

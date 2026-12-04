@@ -1,6 +1,6 @@
 import * as os from 'os';
 import os__default from 'os';
-import 'crypto';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import { promises } from 'fs';
 import 'path';
@@ -152,6 +152,36 @@ function escapeProperty(s) {
         .replace(/\n/g, '%0A')
         .replace(/:/g, '%3A')
         .replace(/,/g, '%2C');
+}
+
+// For internal use, subject to change.
+// We use any as a valid input type
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function issueFileCommand(command, message) {
+    const filePath = process.env[`GITHUB_${command}`];
+    if (!filePath) {
+        throw new Error(`Unable to find environment variable for file command ${command}`);
+    }
+    if (!fs.existsSync(filePath)) {
+        throw new Error(`Missing file at path: ${filePath}`);
+    }
+    fs.appendFileSync(filePath, `${toCommandValue(message)}${os.EOL}`, {
+        encoding: 'utf8'
+    });
+}
+function prepareKeyValueMessage(key, value) {
+    const delimiter = `ghadelimiter_${crypto.randomUUID()}`;
+    const convertedValue = toCommandValue(value);
+    // These should realistically never happen, but just in case someone finds a
+    // way to exploit uuid generation let's not allow keys or values that contain
+    // the delimiter.
+    if (key.includes(delimiter)) {
+        throw new Error(`Unexpected input: name should not contain the delimiter "${delimiter}"`);
+    }
+    if (convertedValue.includes(delimiter)) {
+        throw new Error(`Unexpected input: value should not contain the delimiter "${delimiter}"`);
+    }
+    return `${key}<<${delimiter}${os.EOL}${convertedValue}${os.EOL}${delimiter}`;
 }
 
 var commonjsGlobal = typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : typeof global !== 'undefined' ? global : typeof self !== 'undefined' ? self : {};
@@ -28749,6 +28779,21 @@ function getInput(name, options) {
     }
     return val.trim();
 }
+/**
+ * Sets the value of an output.
+ *
+ * @param     name     name of the output to set
+ * @param     value    value to store. Non-string values will be converted to a string via JSON.stringify
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function setOutput(name, value) {
+    const filePath = process.env['GITHUB_OUTPUT'] || '';
+    if (filePath) {
+        return issueFileCommand('OUTPUT', prepareKeyValueMessage(name, value));
+    }
+    process.stdout.write(os.EOL);
+    issueCommand('set-output', { name }, toCommandValue(value));
+}
 //-----------------------------------------------------------------------
 // Results
 //-----------------------------------------------------------------------
@@ -28836,6 +28881,32 @@ async function sendJsonRequest({ url, method, authorization, body }) {
 }
 
 /**
+ * Reads a change request's current state label.
+ *
+ * @param {string} url Change-request endpoint URL.
+ * @param {string} authorization Value of the `Authorization` header.
+ * @returns {Promise<string>} Current state display name.
+ */
+async function readCurrentState(url, authorization) {
+  const response = await sendJsonRequest({
+    url,
+    method: 'GET',
+    authorization
+  });
+  const data = await response.json();
+  const state = data?.result?.state;
+  const stateName = typeof state === 'string' ? state : state?.display_value;
+  if (
+    typeof stateName !== 'string' ||
+    !stateName.trim() ||
+    /^-?\d+$/.test(stateName.trim())
+  )
+    throw new Error('Invalid current state response')
+
+  return stateName.trim()
+}
+
+/**
  * Transitions an existing change request to a server-available state.
  *
  * @returns {Promise<void>} Resolves when the transition is complete.
@@ -28897,6 +28968,8 @@ async function runTransition() {
       body
     });
     info(`PATCH ${url} succeeded with status ${response.status}`);
+    const currentState = await readCurrentState(url, authorization);
+    setOutput('state', currentState);
   } catch (error) {
     if (error instanceof Error) setFailed(error.message);
   }

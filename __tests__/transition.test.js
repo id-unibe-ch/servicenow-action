@@ -36,6 +36,12 @@ describe('transition.js', () => {
         })
       })
       .mockResolvedValueOnce({ ok: true, status: 200 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: jest.fn().mockResolvedValue({
+          result: { state: { display_value: 'Review', value: '-4' } }
+        })
+      })
   })
 
   afterEach(() => {
@@ -71,6 +77,19 @@ describe('transition.js', () => {
         body: JSON.stringify({ state: 'assess' })
       }
     )
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      3,
+      `https://example.com/api/sn_chg_rest/change/${changeId}`,
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: authorization
+        }
+      }
+    )
+    expect(core.setOutput).toHaveBeenCalledWith('state', 'Review')
     expect(core.setSecret).toHaveBeenCalledWith('user:pass')
     expect(core.setSecret).toHaveBeenCalledWith(authorization)
     expect(core.setFailed).not.toHaveBeenCalled()
@@ -160,6 +179,61 @@ describe('transition.js', () => {
     expect(core.setFailed).toHaveBeenCalledWith(
       `Request to https://example.com/api/sn_chg_rest/change/${changeId} failed with status 403 Forbidden`
     )
+  })
+
+  it('fails without a state output when the readback has no state label', async () => {
+    global.fetch.mockReset()
+    global.fetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: jest.fn().mockResolvedValue({
+          result: {
+            available_states: ['-4'],
+            state_label: { '-4': 'Assess' }
+          }
+        })
+      })
+      .mockResolvedValueOnce({ ok: true, status: 200 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: jest.fn().mockResolvedValue({ result: { state: '-4' } })
+      })
+
+    await runTransition()
+
+    expect(core.setFailed).toHaveBeenCalledWith(
+      'Invalid current state response'
+    )
+    expect(core.setOutput).not.toHaveBeenCalled()
+    expect(global.fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('fails without a state output when the readback request fails', async () => {
+    global.fetch.mockReset()
+    global.fetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: jest.fn().mockResolvedValue({
+          result: {
+            available_states: ['-4'],
+            state_label: { '-4': 'Assess' }
+          }
+        })
+      })
+      .mockResolvedValueOnce({ ok: true, status: 200 })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        statusText: 'Service Unavailable'
+      })
+
+    await runTransition()
+
+    expect(core.setFailed).toHaveBeenCalledWith(
+      `Request to https://example.com/api/sn_chg_rest/change/${changeId} failed with status 503 Service Unavailable`
+    )
+    expect(core.setOutput).not.toHaveBeenCalled()
+    expect(global.fetch).toHaveBeenCalledTimes(3)
   })
 
   it('fails before requests for invalid credentials', async () => {

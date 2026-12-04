@@ -38,13 +38,15 @@ steps:
   - name: Show created request
     env:
       CHANGE_NUMBER: ${{ steps.change.outputs.number }}
-    run: echo "Created change request $CHANGE_NUMBER"
+      CHANGE_STATE: ${{ steps.change.outputs.state }}
+    run: echo "Created change request $CHANGE_NUMBER in state $CHANGE_STATE"
 ```
 
 `title`, `description`, and `type` are required for a regular change. To create
 a standard change from a template, provide `standard_change_template_id` instead
 of `type`. The action returns the change request's `number` and `sys_id`; use
-`sys_id` to refer to the request in subsequent actions.
+`sys_id` to refer to the request in subsequent actions. Its `state` output is
+the current state name read back from ServiceNow after creation.
 
 | Input                         | Required                         | Default       | Description                                   |
 | ----------------------------- | -------------------------------- | ------------- | --------------------------------------------- |
@@ -101,6 +103,9 @@ available for every request.
 | `sys_id`      | Yes      |               | ID of the change request to update                    |
 | `state`       | Yes      |               | Target state label; must be available for the request |
 
+The action's `state` output is the current state name read back from ServiceNow
+after the transition.
+
 ## Full example
 
 Use the `sys_id` output from the create step with the other actions:
@@ -130,11 +135,17 @@ Use the `sys_id` output from the create step with the other actions:
     sys_id: ${{ steps.change.outputs.sys_id }}
 
 - name: Transition change request
+  id: transition
   uses: id-unibe-ch/servicenow-action/transition@v1
   with:
     credentials: ${{ secrets.SERVICENOW_CREDENTIAL }}
     sys_id: ${{ steps.change.outputs.sys_id }}
     state: Review
+
+- name: Show current state
+  env:
+    CHANGE_STATE: ${{ steps.transition.outputs.state }}
+  run: echo "Change request is in state $CHANGE_STATE"
 ```
 
 `start` and `finish` record actual work times; they do not change the request's

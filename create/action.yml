@@ -74,6 +74,8 @@ outputs:
     description: sys_id of the created change request.
   number:
     description: Number of the created change request.
+  state:
+    description: Current state name of the created change request.
 
 runs:
   using: node24

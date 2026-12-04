@@ -125,3 +125,29 @@ export async function sendJsonRequest({ url, method, authorization, body }) {
 
   return response
 }
+
+/**
+ * Reads a change request's current state label.
+ *
+ * @param {string} url Change-request endpoint URL.
+ * @param {string} authorization Value of the `Authorization` header.
+ * @returns {Promise<string>} Current state display name.
+ */
+export async function readCurrentState(url, authorization) {
+  const response = await sendJsonRequest({
+    url,
+    method: 'GET',
+    authorization
+  })
+  const data = await response.json()
+  const state = data?.result?.state
+  const stateName = typeof state === 'string' ? state : state?.display_value
+  if (
+    typeof stateName !== 'string' ||
+    !stateName.trim() ||
+    /^-?\d+$/.test(stateName.trim())
+  )
+    throw new Error('Invalid current state response')
+
+  return stateName.trim()
+}

@@ -3,6 +3,7 @@ import {
   buildBasicAuth,
   buildBody,
   lookupConfigurationItem,
+  readCurrentState,
   sendJsonRequest
 } from './post.js'
 
@@ -77,8 +78,15 @@ export async function run() {
     if (typeof number !== 'string' || !number.trim())
       throw new Error('Invalid number in change request response')
 
+    const changeUrl = new URL(
+      `/api/sn_chg_rest/change/${sys_id}`,
+      instanceUrl
+    ).toString()
+    const state = await readCurrentState(changeUrl, authorization)
+
     core.setOutput('sys_id', sys_id)
     core.setOutput('number', number)
+    core.setOutput('state', state)
   } catch (error) {
     if (error instanceof Error) core.setFailed(error.message)
   }

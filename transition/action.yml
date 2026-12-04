@@ -20,6 +20,10 @@ inputs:
       states are currently available.
     required: true
 
+outputs:
+  state:
+    description: Current state name of the change request after transition.
+
 runs:
   using: node24
   main: dist/index.js

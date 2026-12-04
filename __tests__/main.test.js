@@ -33,7 +33,11 @@ describe('main.js', () => {
       status: 201,
       statusText: 'Created',
       json: jest.fn().mockResolvedValue({
-        result: { sys_id: changeId, number: changeNumber }
+        result: {
+          sys_id: changeId,
+          number: changeNumber,
+          state: { display_value: 'New', value: '-5' }
+        }
       })
     })
   })
@@ -46,7 +50,7 @@ describe('main.js', () => {
   it('POSTs the required change fields and defaults without looking up an absent configuration item', async () => {
     await run()
 
-    expect(global.fetch).toHaveBeenCalledTimes(1)
+    expect(global.fetch).toHaveBeenCalledTimes(2)
     const [url, options] = global.fetch.mock.calls[0]
     expect(url).toBe('https://example.com/api/sn_chg_rest/v1/change')
     expect(options.method).toBe('POST')
@@ -65,8 +69,27 @@ describe('main.js', () => {
     expect(core.setFailed).not.toHaveBeenCalled()
     expect(core.setOutput).toHaveBeenCalledWith('sys_id', changeId)
     expect(core.setOutput).toHaveBeenCalledWith('number', changeNumber)
+    expect(core.setOutput).toHaveBeenCalledWith('state', 'New')
+    expect(global.fetch).toHaveBeenNthCalledWith(
+      2,
+      `https://example.com/api/sn_chg_rest/change/${changeId}`,
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: authorization
+        }
+      }
+    )
     expect(core.debug).toHaveBeenCalledWith(
-      `Response body: ${JSON.stringify({ result: { sys_id: changeId, number: changeNumber } })}`
+      `Response body: ${JSON.stringify({
+        result: {
+          sys_id: changeId,
+          number: changeNumber,
+          state: { display_value: 'New', value: '-5' }
+        }
+      })}`
     )
   })
 
@@ -75,7 +98,8 @@ describe('main.js', () => {
       result: {
         sys_id: { display_value: changeId, value: changeId },
         number: { display_value: changeNumber, value: changeNumber },
-        type: { display_value: 'Normal', value: 'normal' }
+        type: { display_value: 'Normal', value: 'normal' },
+        state: { display_value: 'Assess', value: '-4' }
       }
     }
     global.fetch.mockResolvedValueOnce({
@@ -83,12 +107,19 @@ describe('main.js', () => {
       status: 201,
       json: jest.fn().mockResolvedValue(data)
     })
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: jest.fn().mockResolvedValue({
+        result: { state: { display_value: 'New', value: '-5' } }
+      })
+    })
 
     await run()
 
     expect(core.setFailed).not.toHaveBeenCalled()
     expect(core.setOutput).toHaveBeenCalledWith('sys_id', changeId)
     expect(core.setOutput).toHaveBeenCalledWith('number', changeNumber)
+    expect(core.setOutput).toHaveBeenCalledWith('state', 'New')
     expect(core.debug).toHaveBeenCalledWith(
       `Response body: ${JSON.stringify(data)}`
     )
@@ -124,7 +155,7 @@ describe('main.js', () => {
 
     await run()
 
-    expect(global.fetch).toHaveBeenCalledTimes(2)
+    expect(global.fetch).toHaveBeenCalledTimes(3)
     const [lookupUrl, lookupOptions] = global.fetch.mock.calls[0]
     expect(lookupUrl).toBeInstanceOf(URL)
     expect(lookupUrl.pathname).toBe('/api/now/table/cmdb_ci')
@@ -287,6 +318,27 @@ describe('main.js', () => {
 
     expect(core.setFailed).toHaveBeenCalledWith(
       'Request to https://example.com/api/sn_chg_rest/v1/change failed with status 500 Server Error'
+    )
+    expect(core.setOutput).not.toHaveBeenCalled()
+  })
+
+  it('fails without outputs when the state readback is invalid', async () => {
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: jest.fn().mockResolvedValue({
+        result: { sys_id: changeId, number: changeNumber }
+      })
+    })
+    global.fetch.mockResolvedValueOnce({
+      ok: true,
+      json: jest.fn().mockResolvedValue({ result: { state: '-5' } })
+    })
+
+    await run()
+
+    expect(core.setFailed).toHaveBeenCalledWith(
+      'Invalid current state response'
     )
     expect(core.setOutput).not.toHaveBeenCalled()
   })

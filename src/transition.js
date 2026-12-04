@@ -1,5 +1,5 @@
 import * as core from '@actions/core'
-import { buildBasicAuth, sendJsonRequest } from './post.js'
+import { buildBasicAuth, readCurrentState, sendJsonRequest } from './post.js'
 
 /**
  * Transitions an existing change request to a server-available state.
@@ -63,6 +63,8 @@ export async function runTransition() {
       body
     })
     core.info(`PATCH ${url} succeeded with status ${response.status}`)
+    const currentState = await readCurrentState(url, authorization)
+    core.setOutput('state', currentState)
   } catch (error) {
     if (error instanceof Error) core.setFailed(error.message)
   }
