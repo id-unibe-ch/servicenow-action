@@ -1,17 +1,17 @@
 {
-  "name": "javascript-action",
-  "description": "GitHub Actions JavaScript Template",
-  "version": "0.5.2",
+  "name": "servicenow-action",
+  "description": "GitHub Actions for ServiceNow change request management within id-unibe-ch",
+  "version": "1.0.0",
   "author": "",
   "type": "module",
   "private": true,
-  "homepage": "https://github.com/actions/javascript-action#readme",
+  "homepage": "https://github.com/id-unibe-ch/servicenow-action#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/actions/javascript-action.git"
+    "url": "git+https://github.com/id-unibe-ch/servicenow-action.git"
   },
   "bugs": {
-    "url": "https://github.com/actions/javascript-action/issues"
+    "url": "https://github.com/id-unibe-ch/servicenow-action/issues"
   },
   "keywords": [
     "actions"
